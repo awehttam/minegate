@@ -191,7 +191,7 @@ function route(string $method, string $path): void
       <p><code>' . e(cfg('server_address')) . '</code></p>
       <p><a class="btn ghost" href="' . e(u('/?home=1')) . '">Back to main page</a></p></div>'));
         }
-        if ($claim['expiresAt'] < now_ms()) send(message('Code expired', 'Your code expired. Open your invite link again to get a new one.'));
+        if ($claim['expiresAt'] < now_ms()) send(message('Code expired', 'Your code expired. Open your invite link again to get a new one.', [u('/?home=1'), 'Back to main page']));
         $code = format_code($claim['code']);
         $nonce = base64_encode(random_bytes(16));
         header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
