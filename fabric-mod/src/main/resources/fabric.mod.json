@@ -8,7 +8,7 @@
 	"license": "MIT",
 	"environment": "server",
 	"entrypoints": {
-		"main": ["dev.minegate.MineGate"]
+		"server": ["dev.minegate.MineGate"]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
