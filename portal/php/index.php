@@ -139,7 +139,7 @@ function route(string $method, string $path): void
     if ($get && preg_match('#^/i/([\w-]+)$#', $path, $m)) {
         $inv = db_read(fn($db) => find_invite_by_token($db, $m[1]));
         if ($problem = invite_problem($inv)) send(message('Invite unavailable', $problem), 410);
-        $tos = e(@file_get_contents(__DIR__ . '/tos.txt') ?: '');
+        $tos = e(@file_get_contents(__DIR__ . (is_file(__DIR__ . '/tos.txt') ? '/tos.txt' : '/tos.example.txt')) ?: '');
         send(page('Terms of Service', '<div class="card"><h1>You\'re invited to ' . e(cfg('server_name')) . '</h1>
     <p class="mut">Please read and accept the terms. You\'ll then get a short code to enter in Minecraft, which links the invite to your account.</p>
     <div class="tos">' . $tos . '</div>

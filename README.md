@@ -40,7 +40,7 @@ Admin UI: `<public_url>/admin` (password = `admin_password`). Create an invite t
 | `max_pending_codes` | Max unredeemed codes per invite at once (default 10) |
 | `data_dir` | Where the database and sessions are kept (default `portal/php/data`) |
 
-Edit `portal/php/tos.txt` (placeholder text) before going live.
+Before going live, copy `portal/php/tos.example.txt` to `portal/php/tos.txt` and edit it. `tos.txt` is gitignored; if it doesn't exist the portal shows the placeholder `tos.example.txt`.
 
 ### Production
 
