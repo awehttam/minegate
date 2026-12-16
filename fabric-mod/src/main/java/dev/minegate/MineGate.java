@@ -2,7 +2,7 @@ package dev.minegate;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -81,8 +81,8 @@ public class MineGate implements DedicatedServerModInitializer {
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 			dispatcher.register(Commands.literal("redeem")
-				.then(Commands.argument("code", StringArgumentType.word())
-					.executes(ctx -> redeem(ctx.getSource(), StringArgumentType.getString(ctx, "code"))))));
+				.then(Commands.argument("code", StringArgument.word())
+					.executes(ctx -> redeem(ctx.getSource(), StringArgument.getString(ctx, "code"))))));
 
 		LOG.info("MineGate active, gateway = {}", config.gatewayUrl);
 	}
