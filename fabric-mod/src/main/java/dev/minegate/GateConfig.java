@@ -31,6 +31,8 @@ public class GateConfig {
 	public int quarantineSeconds = 300;
 	/** Max unvalidated players held at once; extra ones are kicked immediately. */
 	public int maxQuarantined = 8;
+	/** If true, unvalidated (held) players may use chat, /msg, /me etc. Default false = muted. */
+	public boolean allowChatWhileHeld = false;
 	/** Wrong /redeem attempts allowed before the player is kicked. */
 	public int maxRedeemAttempts = 5;
 	public String kickMessage = "You need an invite to join this server.";

@@ -79,11 +79,12 @@ Install on the server: put `minegate-1.0.0.jar` and [Fabric API](https://modrint
 | `alwaysAllow` | UUIDs that always get in (e.g. the owner) |
 | `quarantineSeconds` | How long an unvalidated player is held to run `/redeem` (default 300) |
 | `maxQuarantined` | Max players held at once; extras are kicked immediately (default 8) |
+| `allowChatWhileHeld` | `true` lets unvalidated players chat and use /msg, /me while held (default `false` = muted) |
 | `maxRedeemAttempts` | Wrong codes before a kick (default 5) |
 | `kickMessage`, `unavailableMessage` | Kick texts |
 
 Notes:
-- Unvalidated players are put in spectator mode, frozen in place and muted (chat, /msg, /me) until they redeem or time out. Their previous game mode is restored on redeem or disconnect.
+- Unvalidated players are put in spectator mode, frozen in place and muted (chat, /msg, /me; unless `allowChatWhileHeld` is on) until they redeem or time out. Their previous game mode is restored on redeem or disconnect.
 - Other players still see the "joined the game" message and tab-list entry for held players.
 - Anyone who knows the address can occupy the `maxQuarantined` slots for up to `quarantineSeconds`, which can briefly block legitimate guests from redeeming.
 - Run the server with `online-mode=true`; otherwise UUIDs can be spoofed.

@@ -72,11 +72,11 @@ public class MineGate implements DedicatedServerModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> release(handler.getPlayer()));
 		ServerTickEvents.END_SERVER_TICK.register(this::tickHeld);
 
-		// Held players can't talk to anyone, by chat or by /msg, /me etc.
-		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((msg, sender, params) -> !held.containsKey(sender.getUUID()));
+		// Held players can't talk to anyone, by chat or by /msg, /me etc. (unless allowChatWhileHeld).
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((msg, sender, params) -> config.allowChatWhileHeld || !held.containsKey(sender.getUUID()));
 		ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((msg, source, params) -> {
 			ServerPlayer p = source.getPlayer();
-			return p == null || !held.containsKey(p.getUUID());
+			return config.allowChatWhileHeld || p == null || !held.containsKey(p.getUUID());
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
