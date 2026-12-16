@@ -133,7 +133,24 @@ function route(string $method, string $path): void
     if ($get && $path === '/') {
         start_session();
         if (!isset($_GET['home']) && !empty($_SESSION['claimId']) && db_read(fn($db) => find_claim($db, $_SESSION['claimId']))) redirect('/claim');
-        send(message(cfg('server_name'), 'This server is invite-only. Ask the owner for an invite link or QR code.'));
+        $nonce = base64_encode(random_bytes(16));
+        header("Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-$nonce'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header('Permissions-Policy: camera=(self)');
+        $pub = parse_url($GLOBALS['PUBLIC_URL']);
+        $origins = array_values(array_unique(array_filter([
+            isset($pub['scheme'], $pub['host']) ? $pub['scheme'] . '://' . $pub['host'] . (isset($pub['port']) ? ':' . $pub['port'] : '') : null,
+        ])));
+        $scanCfg = json_encode(['origins' => $origins, 'base' => $GLOBALS['BASE'], 'lib' => u('/assets/jsQR.js')], JSON_HEX_TAG | JSON_HEX_AMP);
+        send(page(cfg('server_name'), '<div class="card"><h1>' . e(cfg('server_name')) . '</h1>
+    <p class="mut">This server is invite-only. Ask the owner for an invite link or QR code.</p>
+    <p><button class="btn" id="scan-btn" type="button" hidden>Scan QR code</button></p>
+    <div id="scan-box" hidden>
+      <video id="scan-video" playsinline muted style="width:100%;border-radius:8px;background:#000"></video>
+      <p class="mut" id="scan-msg" style="font-size:.9rem">Point your camera at the invite QR code.</p>
+      <p><button class="btn ghost sm" id="scan-stop" type="button">Cancel</button></p>
+    </div>
+    <p class="mut" id="scan-err" style="color:var(--bad)" hidden></p></div>
+    <script nonce="' . $nonce . '">window.MG_SCAN=' . $scanCfg . ';' . file_get_contents(__DIR__ . '/lib/scan.js') . '</script>'));
     }
 
     if ($get && preg_match('#^/i/([\w-]+)$#', $path, $m)) {
