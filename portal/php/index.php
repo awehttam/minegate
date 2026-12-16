@@ -175,12 +175,27 @@ function route(string $method, string $path): void
         }
         if ($claim['expiresAt'] < now_ms()) send(message('Code expired', 'Your code expired. Open your invite link again to get a new one.'));
         $code = format_code($claim['code']);
+        $nonce = base64_encode(random_bytes(16));
+        header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         send(page('Your code', '<div class="card"><h1>Almost there</h1>
     <ol class="mut" style="padding-left:20px"><li>Open Minecraft: Java Edition and join <code>' . e(cfg('server_address')) . '</code> (' . (play_url() !== '' ? '<a href="' . e(play_url()) . '">Play now</a>, or ' : '') . 'Multiplayer → Add Server).</li>
     <li>You\'ll be held in place. In chat, type:</li></ol>
     <p><code style="font-size:1.4rem;padding:10px 14px;display:block;text-align:center">/redeem ' . e($code) . '</code></p>
     <p class="mut" style="font-size:.9rem">Do this within a few minutes of joining or the server will remove you; you can rejoin and try again. Code valid for ' . (MG_CLAIM_TTL_MS / 60000) . ' minutes. This page checks every few seconds and will switch to the next step once your code is redeemed.</p></div>',
-            false, '<meta http-equiv="refresh" content="5">'));
+            false, '<noscript><meta http-equiv="refresh" content="5"></noscript>')
+            . '<script nonce="' . $nonce . '">(function(){var url=' . json_encode(u('/claim/status')) . ';'
+            . 'setInterval(function(){fetch(url,{credentials:"same-origin",cache:"no-store"})'
+            . '.then(function(r){return r.ok?r.json():null})'
+            . '.then(function(d){if(d&&d.state!=="waiting")location.reload()})'
+            . '.catch(function(){})},5000)})();</script>');
+    }
+
+    if ($get && $path === '/claim/status') {
+        start_session();
+        $id = $_SESSION['claimId'] ?? '';
+        $claim = $id ? db_read(fn($db) => find_claim($db, $id)) : null;
+        $state = !$claim ? 'gone' : ($claim['redeemedBy'] ? 'redeemed' : ($claim['expiresAt'] < now_ms() ? 'expired' : 'waiting'));
+        json_out(['state' => $state]);
     }
 
     // ---------- API for the Fabric mod
