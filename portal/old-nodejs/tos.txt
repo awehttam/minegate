@@ -1,0 +1,7 @@
+PLACEHOLDER TERMS OF SERVICE - replace this text with your own before going live.
+
+1. This server is private and access is by invitation only.
+2. You must own Minecraft: Java Edition and sign in with your own Microsoft account.
+3. We store your Minecraft username and UUID, and the time you accepted these terms, to decide who may join.
+4. Follow the server rules. Access may be revoked at any time.
+5. Do not share your invite link with others.
