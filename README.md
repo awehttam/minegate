@@ -48,6 +48,22 @@ Serve over HTTPS and set real values for `admin_password` and `server_api_key`; 
 
 Data is stored in `data_dir/db.php` (a PHP-guarded JSON file); back it up.
 
+### Data directory permissions
+
+`data_dir` (default `portal/php/data`) must be writable by the user the web server or PHP runs as. The portal creates `db.php` and `sessions/` there on first use. If it can't write, requests fail with an HTTP 500. The mod then reports the portal as unavailable or the API key as rejected, which looks like an API key problem but isn't. The real cause ("Cannot open .../db.php (check permissions)") is in the PHP or web server error log.
+
+- **Shared hosting (PHP runs as your own account):** `chmod 755 data` is normally enough.
+- **Your own server (PHP runs as `www-data`, `apache` or `nginx`):** give that user ownership.
+
+  ```
+  sudo chown -R www-data:www-data /path/to/data
+  sudo chmod 750 /path/to/data
+  ```
+
+  Use `770` instead of `750` if you also need your own account to write there. An existing `db.php` should be `640` or `660`.
+- Don't use `777`. The data holds player UUIDs and admin session files.
+- If you set `data_dir` outside the web root, create the folder first and apply the same ownership and permissions.
+
 ### Play now link
 
 Java Edition has no official URL scheme to launch the game and connect. A link such as `minecraft://{address}` only works for players with a handler such as the third-party McURL installed. The Play page also shows the server address to paste into Multiplayer → Add Server. Set `play_url_template` in `config.php` to enable the button (it is hidden by default).
