@@ -6,7 +6,7 @@ require __DIR__ . '/lib/views.php';
 require __DIR__ . '/lib/store.php';
 require __DIR__ . '/lib/qr.php';
 
-$CFG = $GLOBALS['MG_CFG'] = (require __DIR__ . '/config.php') + ['public_url' => '', 'tos_version' => '1', 'play_url_template' => '', 'max_pending_codes' => 10];
+$CFG = $GLOBALS['MG_CFG'] = (require __DIR__ . '/config.php') + ['public_url' => '', 'tos_version' => '1', 'play_url_template' => '', 'max_pending_codes' => 10, 'require_email' => false];
 
 // ---------- request basics
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -156,11 +156,14 @@ function route(string $method, string $path): void
     if ($get && preg_match('#^/i/([\w-]+)$#', $path, $m)) {
         $inv = db_read(fn($db) => find_invite_by_token($db, $m[1]));
         if ($problem = invite_problem($inv)) send(message('Invite unavailable', $problem), 410);
+        $reqEmail = !empty(cfg('require_email'));
         $tos = e(@file_get_contents(__DIR__ . (is_file(__DIR__ . '/tos.txt') ? '/tos.txt' : '/tos.example.txt')) ?: '');
         send(page('Terms of Service', '<div class="card"><h1>You\'re invited to ' . e(cfg('server_name')) . '</h1>
     <p class="mut">Please read and accept the terms. You\'ll then get a short code to enter in Minecraft, which links the invite to your account.</p>
     <div class="tos">' . $tos . '</div>
     <form method="post" action="' . e(u('/i/' . $inv['token'] . '/accept')) . '">' . csrf_field() . '
+      <p><label>Email address' . ($reqEmail ? '' : ' (optional)') . '</label><input type="email" name="email" maxlength="254" autocomplete="email"' . ($reqEmail ? ' required' : '') . ' placeholder="you@example.com">
+      <span class="mut" style="font-size:.85rem">Used only to contact you about this server and your account.</span></p>
       <p><label style="display:flex;gap:10px;align-items:center;color:var(--fg)"><input type="checkbox" name="agree" value="1" required style="width:auto"> I have read and accept the Terms of Service</label></p>
       <button class="btn big" type="submit">Accept &amp; get my code</button></form></div>'));
     }
@@ -168,7 +171,10 @@ function route(string $method, string $path): void
     if ($post && preg_match('#^/i/([\w-]+)/accept$#', $path, $m)) {
         check_csrf();
         if (($_POST['agree'] ?? '') !== '1') redirect('/i/' . rawurlencode($m[1]));
-        $r = db_tx(fn(&$db) => create_claim($db, $m[1], (string)cfg('tos_version')));
+        $email = trim((string)($_POST['email'] ?? ''));
+        if (($email === '' && !empty(cfg('require_email'))) || $email !== '' && (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)))
+            send(message('Invalid email', 'Please enter a valid email address.', [u('/i/' . rawurlencode($m[1])), 'Go back']), 400);
+        $r = db_tx(fn(&$db) => create_claim($db, $m[1], (string)cfg('tos_version'), $email));
         if (!$r['ok']) send(message('Invite unavailable', $r['error']), 410);
         $_SESSION['claimId'] = $r['claim']['id'];
         redirect('/claim');
@@ -286,7 +292,7 @@ function route(string $method, string $path): void
         $userRows = '';
         foreach ($users as $x) {
             $act = !empty($x['revoked']) ? 'restore' : 'revoke';
-            $userRows .= '<tr><td>' . e($x['name']) . '</td><td><code>' . e(dashed($x['uuid'])) . '</code></td><td>' . fmt($x['acceptedAt']) . '</td>
+            $userRows .= '<tr><td>' . e($x['name']) . '</td><td>' . (($x['email'] ?? '') !== '' ? e($x['email']) : '<span class="mut">-</span>') . '</td><td><code>' . e(dashed($x['uuid'])) . '</code></td><td>' . fmt($x['acceptedAt']) . '</td>
     <td>' . (!empty($x['revoked']) ? 'revoked' : 'validated') . '</td><td><form method="post" action="' . e(u('/admin/user/' . $x['uuid'] . '/' . $act)) . '">' . $csrf . '
     <button class="btn sm ' . ($act === 'restore' ? 'ghost' : 'danger') . '">' . ($act === 'restore' ? 'Restore' : 'Revoke access') . '</button></form></td></tr>';
         }
@@ -297,7 +303,7 @@ function route(string $method, string $path): void
       <div><label>Expires in (days, blank = never)</label><input name="days" type="number" min="1" max="365" value="7"></div>
       <div><button class="btn" type="submit">Create</button></div></div></form></div>
     <div class="card"><h2>Invites</h2><table><tr><th>Label</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr>' . ($invRows ?: '<tr><td colspan=5 class="mut">None yet</td></tr>') . '</table></div>
-    <div class="card"><h2>Validated players</h2><table><tr><th>Name</th><th>UUID</th><th>Accepted ToS</th><th>Status</th><th></th></tr>' . ($userRows ?: '<tr><td colspan=5 class="mut">None yet</td></tr>') . '</table></div>
+    <div class="card"><h2>Validated players</h2><table><tr><th>Name</th><th>Email</th><th>UUID</th><th>Accepted ToS</th><th>Status</th><th></th></tr>' . ($userRows ?: '<tr><td colspan=6 class="mut">None yet</td></tr>') . '</table></div>
     <p class="mut"><a href="' . e(u('/admin/logout')) . '">Sign out</a></p>', true));
     }
 

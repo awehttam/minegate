@@ -140,7 +140,7 @@ function find_claim(array $db, string $id): ?array
 }
 
 /** Guest accepted the ToS for an invite; hand out a code to redeem in-game. */
-function create_claim(array &$db, string $inviteToken, string $tosVersion): array
+function create_claim(array &$db, string $inviteToken, string $tosVersion, string $email = ''): array
 {
     $inv = find_invite_by_token($db, $inviteToken);
     if ($p = invite_problem($inv)) return ['ok' => false, 'error' => $p];
@@ -151,7 +151,7 @@ function create_claim(array &$db, string $inviteToken, string $tosVersion): arra
     $taken = array_column($db['claims'], 'code');
     do { $code = new_code(); } while (in_array($code, $taken, true));
     $claim = ['id' => new_token(8), 'code' => $code, 'inviteId' => $inv['id'], 'acceptedAt' => $t,
-              'tosVersion' => $tosVersion, 'expiresAt' => $t + MG_CLAIM_TTL_MS, 'redeemedBy' => null];
+              'tosVersion' => $tosVersion, 'email' => $email, 'expiresAt' => $t + MG_CLAIM_TTL_MS, 'redeemedBy' => null];
     $db['claims'][] = $claim;
     return ['ok' => true, 'claim' => $claim];
 }
@@ -171,6 +171,6 @@ function redeem_claim(array &$db, string $code, string $uuid, string $name): arr
     $db['invites'][$ii]['uses']++;
     $db['claims'][$ci]['redeemedBy'] = $uuid;
     $db['users'][$uuid] = ['uuid' => $uuid, 'name' => $name, 'acceptedAt' => $claim['acceptedAt'],
-                           'tosVersion' => $claim['tosVersion'], 'inviteId' => $claim['inviteId'], 'revoked' => false];
+                           'tosVersion' => $claim['tosVersion'], 'email' => $claim['email'] ?? '', 'inviteId' => $claim['inviteId'], 'revoked' => false];
     return ['ok' => true, 'name' => $name];
 }

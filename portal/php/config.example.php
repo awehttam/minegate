@@ -21,6 +21,9 @@ return [
 
     'tos_version'       => '1',
 
+    // Require guests to enter an email address on the ToS page (default false = optional).
+    'require_email'     => false,
+
     // Max unredeemed codes outstanding per invite at once (default 10). Raise it if many guests scan a
     // shared QR code at the same time; codes expire after 30 minutes.
     'max_pending_codes' => 10,
