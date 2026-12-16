@@ -21,6 +21,10 @@ return [
 
     'tos_version'       => '1',
 
+    // Max unredeemed codes outstanding per invite at once (default 10). Raise it if many guests scan a
+    // shared QR code at the same time; codes expire after 30 minutes.
+    'max_pending_codes' => 10,
+
     // Where db.php and sessions are kept. Best placed OUTSIDE public_html, e.g. '/home/you/minegate-data'.
     // The default is protected by .htaccess and a PHP guard, but outside the web root is safer.
     'data_dir'          => __DIR__ . '/data',

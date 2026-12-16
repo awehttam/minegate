@@ -37,6 +37,7 @@ Admin UI: `<public_url>/admin` (password = `admin_password`). Create an invite t
 | `server_name`, `server_address` | Shown on the Play page |
 | `play_url_template` | Play button link; `{address}` and `{name}` are substituted. Empty hides the button |
 | `tos_version` | Recorded with each acceptance |
+| `max_pending_codes` | Max unredeemed codes per invite at once (default 10) |
 | `data_dir` | Where the database and sessions are kept (default `portal/php/data`) |
 
 Edit `portal/php/tos.txt` (placeholder text) before going live.

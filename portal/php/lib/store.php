@@ -147,7 +147,7 @@ function create_claim(array &$db, string $inviteToken, string $tosVersion): arra
     $t = now_ms();
     $db['claims'] = array_values(array_filter($db['claims'], fn($c) => $c['expiresAt'] > $t - 86400000));
     $pending = array_filter($db['claims'], fn($c) => $c['inviteId'] === $inv['id'] && !$c['redeemedBy'] && $c['expiresAt'] > $t);
-    if (count($pending) >= 10) return ['ok' => false, 'error' => 'Too many pending codes for this invite. Wait a few minutes and try again.'];
+    if (count($pending) >= max(1, (int)($GLOBALS['MG_CFG']['max_pending_codes'] ?? 10))) return ['ok' => false, 'error' => 'Too many pending codes for this invite. Wait a few minutes and try again.'];
     $taken = array_column($db['claims'], 'code');
     do { $code = new_code(); } while (in_array($code, $taken, true));
     $claim = ['id' => new_token(8), 'code' => $code, 'inviteId' => $inv['id'], 'acceptedAt' => $t,

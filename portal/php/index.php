@@ -6,7 +6,7 @@ require __DIR__ . '/lib/views.php';
 require __DIR__ . '/lib/store.php';
 require __DIR__ . '/lib/qr.php';
 
-$CFG = $GLOBALS['MG_CFG'] = (require __DIR__ . '/config.php') + ['public_url' => '', 'tos_version' => '1', 'play_url_template' => ''];
+$CFG = $GLOBALS['MG_CFG'] = (require __DIR__ . '/config.php') + ['public_url' => '', 'tos_version' => '1', 'play_url_template' => '', 'max_pending_codes' => 10];
 
 // ---------- request basics
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
