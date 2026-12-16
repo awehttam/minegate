@@ -132,7 +132,7 @@ function route(string $method, string $path): void
     // ---------- guest flow: invite -> ToS -> redeem code -> /redeem in game
     if ($get && $path === '/') {
         start_session();
-        if (!empty($_SESSION['claimId']) && db_read(fn($db) => find_claim($db, $_SESSION['claimId']))) redirect('/claim');
+        if (!isset($_GET['home']) && !empty($_SESSION['claimId']) && db_read(fn($db) => find_claim($db, $_SESSION['claimId']))) redirect('/claim');
         send(message(cfg('server_name'), 'This server is invite-only. Ask the owner for an invite link or QR code.'));
     }
 
@@ -171,7 +171,8 @@ function route(string $method, string $path): void
       ' . (play_url() !== ''
             ? '<p><a class="btn big" href="' . e(play_url()) . '">Play now</a></p><p class="mut" style="font-size:.9rem">Button not opening Minecraft? Use Multiplayer → Add Server with address:</p>'
             : '<p class="mut">Open Minecraft: Java Edition, go to Multiplayer → Add Server, and enter the address:</p>') . '
-      <p><code>' . e(cfg('server_address')) . '</code></p></div>'));
+      <p><code>' . e(cfg('server_address')) . '</code></p>
+      <p><a class="btn ghost" href="' . e(u('/?home=1')) . '">Back to main page</a></p></div>'));
         }
         if ($claim['expiresAt'] < now_ms()) send(message('Code expired', 'Your code expired. Open your invite link again to get a new one.'));
         $code = format_code($claim['code']);
