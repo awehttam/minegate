@@ -9,51 +9,51 @@ Invite-only gateway for a Minecraft: Java Edition server.
 5. Anyone who isn't validated and doesn't redeem in time is kicked ("You need an invite to join this server.").
 
 ```
-portal/       Node.js web portal (invites, ToS, redeem codes, admin, mod API)
+portal/php/   PHP web portal (invites, ToS, redeem codes, admin, mod API)
 fabric-mod/   Fabric server mod (Minecraft 26.4, Java 25)
 ```
 
 ## Portal
 
-Requires Node 22+.
+Requires PHP 8.1+ on any shared host or web server (Apache with `mod_rewrite` is assumed by the bundled `.htaccess`). No database or Composer packages needed.
 
 ```
-cd portal
-npm install
-cp .env.example .env     # then edit
-npm start
+cd portal/php
+cp config.example.php config.php     # then edit
+php -S localhost:8000 index.php      # local testing only
 ```
 
-Admin UI: `<PUBLIC_URL>/admin` (password = `ADMIN_PASSWORD`). Create an invite there; its page shows the link and a printable QR code.
+For a real deployment, upload `portal/php/` to your web host and edit `config.php` there.
 
-### Configuration (`portal/.env`)
+Admin UI: `<public_url>/admin` (password = `admin_password`). Create an invite there; its page shows the link and a printable QR code.
 
-| Variable | Purpose |
+### Configuration (`portal/php/config.php`)
+
+| Key | Purpose |
 |---|---|
-| `PUBLIC_URL` | Public base URL; used in invite links |
-| `PORT` | Listen port (default 3000) |
-| `SESSION_SECRET` | Long random string for signing cookies |
-| `ADMIN_PASSWORD` | Admin login |
-| `SERVER_API_KEY` | Shared secret with the mod |
-| `MC_SERVER_NAME`, `MC_SERVER_ADDRESS` | Shown on the Play page |
-| `PLAY_URL_TEMPLATE` | Play button link; `{address}` and `{name}` are substituted |
-| `TOS_VERSION` | Recorded with each acceptance |
+| `public_url` | Public base URL, no trailing slash; used in invite links. Empty auto-detects from the request (set it explicitly behind a proxy) |
+| `admin_password` | Admin login. Plain text, or a hash from `password_hash()` |
+| `server_api_key` | Shared secret with the mod |
+| `server_name`, `server_address` | Shown on the Play page |
+| `play_url_template` | Play button link; `{address}` and `{name}` are substituted. Empty hides the button |
+| `tos_version` | Recorded with each acceptance |
+| `data_dir` | Where the database and sessions are kept (default `portal/php/data`) |
 
-Edit `portal/tos.txt` (placeholder text) before going live.
+Edit `portal/php/tos.txt` (placeholder text) before going live.
 
 ### Production
 
-Set `NODE_ENV=production`, serve over HTTPS (e.g. behind a reverse proxy), and set real values for `SESSION_SECRET`, `ADMIN_PASSWORD` and `SERVER_API_KEY`. In production the portal refuses to start with default secrets.
+Serve over HTTPS and set real values for `admin_password` and `server_api_key`; the portal rejects admin login and mod API calls while they are still `change-me`. Set `data_dir` to a folder outside the web root if you can.
 
-Data is stored in `portal/data/db.json`; back it up.
+Data is stored in `data_dir/db.php` (a PHP-guarded JSON file); back it up.
 
 ### Play now link
 
-Java Edition has no official URL scheme to launch the game and connect. The default `minecraft://{address}` only works for players with a handler such as the third-party McURL installed. The Play page also shows the server address to paste into Multiplayer → Add Server. Change `PLAY_URL_TEMPLATE` if you use a different handler.
+Java Edition has no official URL scheme to launch the game and connect. A link such as `minecraft://{address}` only works for players with a handler such as the third-party McURL installed. The Play page also shows the server address to paste into Multiplayer → Add Server. Set `play_url_template` in `config.php` to enable the button (it is hidden by default).
 
 ### Mod API
 
-Both require `Authorization: Bearer <SERVER_API_KEY>`.
+Both require `Authorization: Bearer <server_api_key>`.
 
 - `GET /api/verify/<uuid>` returns `{"allowed":true|false}`.
 - `POST /api/redeem` with JSON `{uuid, name, code}` returns `{"ok":true}` or `{"ok":false,"error":"..."}`. Codes last 30 minutes and are single-use; the invite use is consumed on redeem. Wrong codes are rate-limited globally.
@@ -72,7 +72,7 @@ Install on the server: put `minegate-1.0.0.jar` and [Fabric API](https://modrint
 | Key | Purpose |
 |---|---|
 | `gatewayUrl` | Portal base URL |
-| `apiKey` | Must equal the portal's `SERVER_API_KEY` |
+| `apiKey` | Must equal the portal's `server_api_key` |
 | `timeoutMs` | HTTP timeout |
 | `allowedCacheSeconds` / `deniedCacheSeconds` | How long answers are cached |
 | `failOpen` | If the portal is unreachable: `true` admits players, `false` (default) kicks them |
