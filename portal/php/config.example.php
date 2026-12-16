@@ -1,0 +1,27 @@
+<?php
+// MineGate portal settings. Copy this file to config.php and edit the values below.
+return [
+    // Public URL of this portal, no trailing slash, e.g. https://example.com/minegate
+    // Leave '' to auto-detect from the request (set it explicitly if you're behind a proxy).
+    'public_url'        => '',
+
+    // Admin login password. Plain text, or a hash from: php -r "echo password_hash('secret', PASSWORD_DEFAULT);"
+    'admin_password'    => 'change-me',
+
+    // Shared secret with the Fabric mod (config/minegate.json "apiKey")
+    'server_api_key'    => 'change-me',
+
+    'server_name'       => 'My Server',
+    'server_address'    => 'play.example.com',
+
+    // Optional "Play now" link; leave empty to hide the button. {address} and {name} are substituted.
+    // Java Edition has no official protocol handler (minecraft:// opens Bedrock on Windows), so this
+    // only works if players have a third-party handler such as McURL installed.
+    'play_url_template' => '',
+
+    'tos_version'       => '1',
+
+    // Where db.php and sessions are kept. Best placed OUTSIDE public_html, e.g. '/home/you/minegate-data'.
+    // The default is protected by .htaccess and a PHP guard, but outside the web root is safer.
+    'data_dir'          => __DIR__ . '/data',
+];
