@@ -19,6 +19,7 @@ label{display:block;margin:10px 0 4px;color:var(--mut);font-size:.9rem}
 table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:120px}
 code{background:#10141a;padding:2px 6px;border-radius:4px;word-break:break-all}.qr svg{width:100%;height:auto;background:#fff;border-radius:8px;padding:8px}
+.foot{text-align:center;color:var(--mut);font-size:.85rem;margin:24px 0 8px}.foot a{color:var(--mut)}
 @media print{body{background:#fff;color:#000}.noprint{display:none}}
 CSS;
 
@@ -26,7 +27,8 @@ function page(string $title, string $body, bool $wide = false, string $head = ''
 {
     $w = $wide ? 'wide' : '';
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        . $head . '<title>' . e($title) . '</title><style>' . MG_CSS . '</style></head><body><main class="' . $w . '">' . $body . '</main></body></html>';
+        . $head . '<title>' . e($title) . '</title><style>' . MG_CSS . '</style></head><body><main class="' . $w . '">' . $body
+        . '<footer class="foot noprint">Powered by <a href="https://github.com/awehttam/minegate" target="_blank" rel="noopener">MineGate</a></footer></main></body></html>';
 }
 
 function message(string $title, string $text, ?array $link = null): string
