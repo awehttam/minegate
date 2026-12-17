@@ -7,6 +7,7 @@ Invite-only gateway for a Minecraft: Java Edition server.
 3. The guest joins the server. Because they aren't validated yet, the mod holds them in place (frozen, spectator, muted). They type `/redeem <code>` in chat.
 4. The mod sends the code plus the player's UUID to the portal. The server's `online-mode` login has already proven that UUID, so no Microsoft/Mojang API approval is needed. The portal validates the player and the mod releases them.
 5. Anyone who isn't validated and doesn't redeem in time is kicked ("You need an invite to join this server.").
+6. Validated players can invite others by typing `/invite` in game (see [Member invites](#member-invites)).
 
 ```
 portal/php/   PHP web portal (invites, ToS, redeem codes, admin, mod API)
@@ -37,10 +38,19 @@ Admin UI: `<public_url>/admin` (password = `admin_password`). Create an invite t
 | `server_name`, `server_address` | Shown on the Play page |
 | `play_url_template` | Play button link; `{address}` and `{name}` are substituted. Empty hides the button |
 | `tos_version` | Recorded with each acceptance |
+| `member_invites` | Let validated players create invites with `/invite` (default `true`) |
+| `member_invite_quota` | Unused invites a player may have open at once (default 2) |
+| `member_invite_days` | Days until a member-created invite expires (default 7) |
 | `max_pending_codes` | Max unredeemed codes per invite at once (default 10) |
 | `data_dir` | Where the database and sessions are kept (default `portal/php/data`) |
 
 Before going live, copy `portal/php/tos.example.txt` to `portal/php/tos.txt` and edit it. `tos.txt` is gitignored; if it doesn't exist the portal shows the placeholder `tos.example.txt`.
+
+### Member invites
+
+A validated player types `/invite` in game and gets a clickable, single-use invite link. Each player may have `member_invite_quota` unused invites open at once; an invite stops counting once it is used, expires or is revoked. Set `member_invites` to `false` to turn the feature off.
+
+Each invite records who created it and each user records who invited them (`invitedBy`, shown in the admin players list). Revoking a user also revokes their open invites and everyone they invited, and those people's invitees in turn. Restoring a user does not cascade; restore each person individually. Players with no inviter on record (admin invites, or joined before this feature) are never affected by a cascade.
 
 ### Production
 
@@ -70,9 +80,10 @@ Java Edition has no official URL scheme to launch the game and connect. A link s
 
 ### Mod API
 
-Both require `Authorization: Bearer <server_api_key>`.
+All require `Authorization: Bearer <server_api_key>`.
 
 - `GET /api/verify/<uuid>` returns `{"allowed":true|false}`.
+- `POST /api/invite` with JSON `{uuid}` returns `{"ok":true,"url":"...","days":7}` or `{"ok":false,"error":"..."}`. Fails if the player isn't validated, has hit the quota, or `member_invites` is off.
 - `POST /api/redeem` with JSON `{uuid, name, code}` returns `{"ok":true}` or `{"ok":false,"error":"..."}`. Codes last 30 minutes and are single-use; the invite use is consumed on redeem. Wrong codes are rate-limited globally.
 
 ## Fabric mod
@@ -99,6 +110,8 @@ Install on the server: put `minegate-1.0.0.jar` and [Fabric API](https://modrint
 | `allowChatWhileHeld` | `true` lets unvalidated players chat and use /msg, /me while held (default `false` = muted) |
 | `maxRedeemAttempts` | Wrong codes before a kick (default 5) |
 | `kickMessage`, `unavailableMessage` | Kick texts |
+
+Commands: `/redeem <code>` (unvalidated players) and `/invite` (validated players; held players are refused).
 
 Notes:
 - Unvalidated players are put in spectator mode, frozen in place and muted (chat, /msg, /me; unless `allowChatWhileHeld` is on) until they redeem or time out. Their previous game mode is restored on redeem or disconnect.
