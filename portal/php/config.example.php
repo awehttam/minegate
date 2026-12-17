@@ -34,6 +34,10 @@ return [
     'member_invite_quota' => 2,
     'member_invite_days'  => 7,
 
+    // When a user is revoked their open invites are always revoked. Set true to also revoke every user they
+    // invited (and those users' invitees, and so on). Default false: already-validated invitees keep access.
+    'revoke_cascade_users' => false,
+
     // Where db.php and sessions are kept. Best placed OUTSIDE public_html, e.g. '/home/you/minegate-data'.
     // The default is protected by .htaccess and a PHP guard, but outside the web root is safer.
     'data_dir'          => __DIR__ . '/data',

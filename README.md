@@ -41,6 +41,7 @@ Admin UI: `<public_url>/admin` (password = `admin_password`). Create an invite t
 | `member_invites` | Let validated players create invites with `/invite` (default `true`) |
 | `member_invite_quota` | Unused invites a player may have open at once (default 2) |
 | `member_invite_days` | Days until a member-created invite expires (default 7) |
+| `revoke_cascade_users` | Also revoke users invited by a revoked user (default `false`; see Member invites) |
 | `max_pending_codes` | Max unredeemed codes per invite at once (default 10) |
 | `data_dir` | Where the database and sessions are kept (default `portal/php/data`) |
 
@@ -50,7 +51,7 @@ Before going live, copy `portal/php/tos.example.txt` to `portal/php/tos.txt` and
 
 A validated player types `/invite` in game and gets a clickable, single-use invite link. Each player may have `member_invite_quota` unused invites open at once; an invite stops counting once it is used, expires or is revoked. Set `member_invites` to `false` to turn the feature off.
 
-Each invite records who created it and each user records who invited them (`invitedBy`, shown in the admin players list). Revoking a user also revokes their open invites and everyone they invited, and those people's invitees in turn. Restoring a user does not cascade; restore each person individually. Players with no inviter on record (admin invites, or joined before this feature) are never affected by a cascade.
+Each invite records who created it and each user records who invited them (`invitedBy`, shown in the admin players list). Revoking a user always revokes their open invites, so no further guests can join through them; people who already validated keep access. Set `revoke_cascade_users` to `true` to also revoke everyone they invited, and those people's invitees in turn. Restoring a user never cascades; restore each person individually. Players with no inviter on record (admin invites, or joined before this feature) are never affected by a cascade.
 
 ### Production
 

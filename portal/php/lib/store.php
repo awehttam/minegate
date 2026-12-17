@@ -122,9 +122,11 @@ function set_user_revoked(array &$db, string $uuid, bool $revoked): void
     if (!isset($db['users'][$uuid])) return;
     $db['users'][$uuid]['revoked'] = $revoked;
     if (!$revoked) return; // restoring is deliberately not cascaded; restore each person by hand
-    // Revoking cascades: the user's open invites are revoked, and so is everyone they invited (and their invitees, etc.).
+    // Revoking always revokes the user's open invites. Optionally (revoke_cascade_users) it also revokes everyone
+    // they invited, and those people's invitees, etc.
     foreach ($db['invites'] as &$i) if (($i['createdBy'] ?? null) === $uuid) $i['revoked'] = true;
     unset($i);
+    if (empty($GLOBALS['MG_CFG']['revoke_cascade_users'])) return;
     foreach ($db['users'] as $u)
         if (($u['invitedBy'] ?? null) === $uuid && empty($u['revoked'])) set_user_revoked($db, $u['uuid'], true);
 }
