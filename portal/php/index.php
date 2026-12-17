@@ -250,6 +250,20 @@ function route(string $method, string $path): void
         json_out($res, $status);
     }
 
+    if ($post && $path === '/api/invite') {
+        mod_auth();
+        if (!($GLOBALS['CFG']['member_invites'] ?? true)) json_out(['ok' => false, 'error' => 'Member invites are disabled.'], 403);
+        $body = json_decode((string)file_get_contents('php://input'), true);
+        if (!is_array($body)) $body = $_POST;
+        $uuid = norm_uuid($body['uuid'] ?? '');
+        if (!is_uuid($uuid)) json_out(['ok' => false, 'error' => 'Bad request.'], 400);
+        $quota = max(1, (int)(cfg('member_invite_quota') ?: 2));
+        $days = max(1, (int)(cfg('member_invite_days') ?: 7));
+        $r = db_tx(fn(&$db) => create_member_invite($db, $uuid, $quota, $days));
+        if (!$r['ok']) json_out($r);
+        json_out(['ok' => true, 'url' => $GLOBALS['PUBLIC_URL'] . '/i/' . $r['invite']['token'], 'days' => $days]);
+    }
+
     // ---------- admin
     if ($get && $path === '/admin/login') {
         send(page('Admin', '<div class="card"><h1>Admin</h1>
@@ -279,7 +293,7 @@ function route(string $method, string $path): void
 
     if ($get && $path === '/admin') {
         admin_only();
-        [$invites, $users] = db_read(fn($db) => [array_reverse($db['invites']), list_users($db)]);
+        [$invites, $users, $names] = db_read(fn($db) => [array_reverse($db['invites']), list_users($db), array_column($db['users'], 'name', 'uuid')]);
         $csrf = csrf_field();
         $invRows = '';
         foreach ($invites as $i) {
@@ -292,7 +306,7 @@ function route(string $method, string $path): void
         $userRows = '';
         foreach ($users as $x) {
             $act = !empty($x['revoked']) ? 'restore' : 'revoke';
-            $userRows .= '<tr><td>' . e($x['name']) . '</td><td>' . (($x['email'] ?? '') !== '' ? e($x['email']) : '<span class="mut">-</span>') . '</td><td><code>' . e(dashed($x['uuid'])) . '</code></td><td>' . fmt($x['acceptedAt']) . '</td>
+            $userRows .= '<tr><td>' . e($x['name']) . '</td><td>' . (($x['email'] ?? '') !== '' ? e($x['email']) : '<span class="mut">-</span>') . '</td><td>' . (!empty($x['invitedBy']) ? e($names[$x['invitedBy']] ?? dashed($x['invitedBy'])) : '<span class="mut">-</span>') . '</td><td><code>' . e(dashed($x['uuid'])) . '</code></td><td>' . fmt($x['acceptedAt']) . '</td>
     <td>' . (!empty($x['revoked']) ? 'revoked' : 'validated') . '</td><td><form method="post" action="' . e(u('/admin/user/' . $x['uuid'] . '/' . $act)) . '">' . $csrf . '
     <button class="btn sm ' . ($act === 'restore' ? 'ghost' : 'danger') . '">' . ($act === 'restore' ? 'Restore' : 'Revoke access') . '</button></form></td></tr>';
         }
@@ -303,7 +317,7 @@ function route(string $method, string $path): void
       <div><label>Expires in (days, blank = never)</label><input name="days" type="number" min="1" max="365" value="7"></div>
       <div><button class="btn" type="submit">Create</button></div></div></form></div>
     <div class="card"><h2>Invites</h2><table><tr><th>Label</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr>' . ($invRows ?: '<tr><td colspan=5 class="mut">None yet</td></tr>') . '</table></div>
-    <div class="card"><h2>Validated players</h2><table><tr><th>Name</th><th>Email</th><th>UUID</th><th>Accepted ToS</th><th>Status</th><th></th></tr>' . ($userRows ?: '<tr><td colspan=6 class="mut">None yet</td></tr>') . '</table></div>
+    <div class="card"><h2>Validated players</h2><table><tr><th>Name</th><th>Email</th><th>Invited by</th><th>UUID</th><th>Accepted ToS</th><th>Status</th><th></th></tr>' . ($userRows ?: '<tr><td colspan=7 class="mut">None yet</td></tr>') . '</table></div>
     <p class="mut"><a href="' . e(u('/admin/logout')) . '">Sign out</a></p>', true));
     }
 

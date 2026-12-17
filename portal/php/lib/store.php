@@ -88,15 +88,27 @@ function invite_problem(?array $inv): ?string
     return null;
 }
 
-function create_invite(array &$db, string $label, int $maxUses, ?int $days): array
+function create_invite(array &$db, string $label, int $maxUses, ?int $days, ?string $createdBy = null): array
 {
     $inv = [
         'id' => new_token(6), 'token' => new_token(16), 'label' => $label,
         'maxUses' => max(1, $maxUses), 'uses' => 0, 'createdAt' => now_ms(),
         'expiresAt' => $days ? now_ms() + $days * 86400000 : null, 'revoked' => false,
+        'createdBy' => $createdBy,
     ];
     $db['invites'][] = $inv;
     return $inv;
+}
+
+/** A validated player asks for an invite: single use, limited lifetime, and a cap on how many may be open at once. */
+function create_member_invite(array &$db, string $uuid, int $quota, int $days): array
+{
+    if (!is_allowed($db, $uuid)) return ['ok' => false, 'error' => 'You are not validated.'];
+    $active = array_filter($db['invites'], fn($i) => ($i['createdBy'] ?? null) === $uuid && invite_problem($i) === null);
+    if (count($active) >= $quota)
+        return ['ok' => false, 'error' => "You already have $quota unused invite" . ($quota === 1 ? '' : 's') . '. Wait for one to be used or to expire.'];
+    $inv = create_invite($db, 'Invited by ' . $db['users'][$uuid]['name'], 1, $days, $uuid);
+    return ['ok' => true, 'invite' => $inv];
 }
 
 function revoke_invite(array &$db, string $id): void
@@ -171,6 +183,6 @@ function redeem_claim(array &$db, string $code, string $uuid, string $name): arr
     $db['invites'][$ii]['uses']++;
     $db['claims'][$ci]['redeemedBy'] = $uuid;
     $db['users'][$uuid] = ['uuid' => $uuid, 'name' => $name, 'acceptedAt' => $claim['acceptedAt'],
-                           'tosVersion' => $claim['tosVersion'], 'email' => $claim['email'] ?? '', 'inviteId' => $claim['inviteId'], 'revoked' => false];
+                           'tosVersion' => $claim['tosVersion'], 'email' => $claim['email'] ?? '', 'inviteId' => $claim['inviteId'], 'invitedBy' => $db['invites'][$ii]['createdBy'] ?? null, 'revoked' => false];
     return ['ok' => true, 'name' => $name];
 }

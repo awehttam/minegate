@@ -10,7 +10,9 @@ import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -80,9 +82,12 @@ public class MineGate implements DedicatedServerModInitializer {
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
-			dispatcher.register(Commands.literal("redeem")
-				.then(Commands.argument("code", StringArgument.word())
-					.executes(ctx -> redeem(ctx.getSource(), StringArgument.getString(ctx, "code"))))));
+			{
+				dispatcher.register(Commands.literal("redeem")
+					.then(Commands.argument("code", StringArgument.word())
+						.executes(ctx -> redeem(ctx.getSource(), StringArgument.getString(ctx, "code")))));
+				dispatcher.register(Commands.literal("invite").executes(ctx -> invite(ctx.getSource())));
+			});
 
 		LOG.info("MineGate active, gateway = {}", config.gatewayUrl);
 	}
@@ -246,6 +251,68 @@ public class MineGate implements DedicatedServerModInitializer {
 		} catch (Exception e) {
 			LOG.error("Redeem request failed: {}", e.toString());
 			return new RedeemResult(false, "Could not reach the invite portal; try again.");
+		}
+	}
+
+	// ---------------------------------------------------------------- /invite
+
+	private final ConcurrentHashMap<UUID, Boolean> inviting = new ConcurrentHashMap<>();
+
+	private int invite(CommandSourceStack source) {
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(Component.literal("Players only."));
+			return 0;
+		}
+		if (held.containsKey(player.getUUID())) {
+			source.sendFailure(Component.literal("You need to be validated before you can invite others."));
+			return 0;
+		}
+		UUID id = player.getUUID();
+		if (inviting.putIfAbsent(id, Boolean.TRUE) != null) return 0;
+		MinecraftServer server = source.getServer();
+		CompletableFuture.supplyAsync(() -> postInvite(id)).thenAccept(r -> server.execute(() -> {
+			inviting.remove(id);
+			if (player.hasDisconnected()) return;
+			if (r.ok) {
+				player.sendSystemMessage(Component.literal("Invite link (single use, valid " + r.days + " days; click to open):"));
+				player.sendSystemMessage(Component.literal(r.url).withStyle(Style.EMPTY
+					.withClickEvent(new ClickEvent.OpenUrl(URI.create(r.url))).withUnderlined(true)));
+				LOG.info("{} ({}) created an invite", player.getGameProfile().name(), id);
+			} else {
+				player.sendSystemMessage(Component.literal(r.error));
+			}
+		}));
+		return 1;
+	}
+
+	private record InviteResult(boolean ok, String url, int days, String error) {}
+
+	private InviteResult postInvite(UUID id) {
+		try {
+			JsonObject body = new JsonObject();
+			body.addProperty("uuid", id.toString().replace("-", ""));
+			HttpRequest req = HttpRequest.newBuilder(URI.create(base() + "/api/invite"))
+				.timeout(Duration.ofMillis(config.timeoutMs))
+				.header("Authorization", "Bearer " + config.apiKey)
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
+			HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+			if (res.statusCode() == 401) {
+				LOG.error("Portal rejected apiKey");
+				return new InviteResult(false, null, 0, "Server misconfigured; tell the admin.");
+			}
+			JsonObject json = GSON.fromJson(res.body(), JsonObject.class);
+			if (json != null && json.has("ok") && json.get("ok").getAsBoolean())
+				return new InviteResult(true, json.get("url").getAsString(), json.has("days") ? json.get("days").getAsInt() : 0, null);
+			String err = json != null && json.has("error") ? json.get("error").getAsString() : "Could not create an invite.";
+			return new InviteResult(false, null, 0, err);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return new InviteResult(false, null, 0, "Interrupted; try again.");
+		} catch (Exception e) {
+			LOG.error("Invite request failed: {}", e.toString());
+			return new InviteResult(false, null, 0, "Could not reach the invite portal; try again.");
 		}
 	}
 

@@ -28,6 +28,12 @@ return [
     // shared QR code at the same time; codes expire after 30 minutes.
     'max_pending_codes' => 10,
 
+    // Let validated players create invites in-game with /invite (single use). Each player may have
+    // member_invite_quota unused invites open at once; each expires after member_invite_days days.
+    'member_invites'      => true,
+    'member_invite_quota' => 2,
+    'member_invite_days'  => 7,
+
     // Where db.php and sessions are kept. Best placed OUTSIDE public_html, e.g. '/home/you/minegate-data'.
     // The default is protected by .htaccess and a PHP guard, but outside the web root is safer.
     'data_dir'          => __DIR__ . '/data',
