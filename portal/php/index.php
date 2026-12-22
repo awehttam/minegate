@@ -306,7 +306,7 @@ function route(string $method, string $path): void
         $userRows = '';
         foreach ($users as $x) {
             $act = !empty($x['revoked']) ? 'restore' : 'revoke';
-            $userRows .= '<tr><td>' . e($x['name']) . '</td><td>' . (($x['email'] ?? '') !== '' ? e($x['email']) : '<span class="mut">-</span>') . '</td><td>' . (!empty($x['invitedBy']) ? e($names[$x['invitedBy']] ?? dashed($x['invitedBy'])) : '<span class="mut">-</span>') . '</td><td><code>' . e(dashed($x['uuid'])) . '</code></td><td>' . fmt($x['acceptedAt']) . '</td>
+            $userRows .= '<tr><td>' . e($x['name']) . '</td><td>' . (($x['email'] ?? '') !== '' ? e($x['email']) : '<span class="mut">-</span>') . '</td><td>' . (!empty($x['invitedBy']) ? e($names[$x['invitedBy']] ?? dashed($x['invitedBy'])) : '<span class="mut">-</span>') . '</td><td><code>' . e(dashed($x['uuid'])) . '</code></td><td>' . (!empty($x['manual']) ? '<span class="mut">added by admin</span> ' : '') . fmt($x['acceptedAt']) . '</td>
     <td>' . (!empty($x['revoked']) ? 'revoked' : 'validated') . '</td><td><form method="post" action="' . e(u('/admin/user/' . $x['uuid'] . '/' . $act)) . '">' . $csrf . '
     <button class="btn sm ' . ($act === 'restore' ? 'ghost' : 'danger') . '">' . ($act === 'restore' ? 'Restore' : 'Revoke access') . '</button></form></td></tr>';
         }
@@ -316,6 +316,12 @@ function route(string $method, string $path): void
       <div><label>Max uses</label><input name="maxUses" type="number" min="1" max="1000" value="1"></div>
       <div><label>Expires in (days, blank = never)</label><input name="days" type="number" min="1" max="365" value="7"></div>
       <div><button class="btn" type="submit">Create</button></div></div></form></div>
+    <div class="card"><h2>Add player</h2><p class="mut">Validates a player directly, without an invite or ToS acceptance.</p>
+    <form method="post" action="' . e(u('/admin/user')) . '">' . $csrf . '<div class="row">
+      <div><label>Minecraft name</label><input name="name" maxlength="16" required></div>
+      <div><label>UUID (with or without dashes)</label><input name="uuid" maxlength="36" required></div>
+      <div><label>Email (optional)</label><input name="email" type="email" maxlength="254"></div>
+      <div><button class="btn" type="submit">Add</button></div></div></form></div>
     <div class="card"><h2>Invites</h2><table><tr><th>Label</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr>' . ($invRows ?: '<tr><td colspan=5 class="mut">None yet</td></tr>') . '</table></div>
     <div class="card"><h2>Validated players</h2><table><tr><th>Name</th><th>Email</th><th>Invited by</th><th>UUID</th><th>Accepted ToS</th><th>Status</th><th></th></tr>' . ($userRows ?: '<tr><td colspan=7 class="mut">None yet</td></tr>') . '</table></div>
     <p class="mut"><a href="' . e(u('/admin/logout')) . '">Sign out</a></p>', true));
@@ -343,6 +349,21 @@ function route(string $method, string $path): void
     if ($post && preg_match('#^/admin/invite/([\w-]+)/revoke$#', $path, $m)) {
         admin_only(); check_csrf();
         db_tx(function (&$db) use ($m) { revoke_invite($db, $m[1]); });
+        redirect('/admin');
+    }
+
+    if ($post && $path === '/admin/user') {
+        admin_only(); check_csrf();
+        $uuid = norm_uuid(trim((string)($_POST['uuid'] ?? '')));
+        $name = trim((string)($_POST['name'] ?? ''));
+        $email = trim((string)($_POST['email'] ?? ''));
+        $back = [u('/admin'), 'Back'];
+        if (!is_uuid($uuid)) send(message('Invalid UUID', 'A UUID is 32 hexadecimal characters, with or without dashes.', $back), 400);
+        // The leading dot allows Bedrock players joining through Geyser/Floodgate.
+        if (!preg_match('/^\.?\w{1,16}$/D', $name) || strlen($name) > 16) send(message('Invalid name', 'Use up to 16 letters, digits or underscores.', $back), 400);
+        if ($email !== '' && (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL))) send(message('Invalid email', 'Please enter a valid email address.', $back), 400);
+        $r = db_tx(fn(&$db) => add_user($db, $uuid, $name, $email));
+        if (!$r['ok']) send(message('Player not added', $r['error'], $back), 409);
         redirect('/admin');
     }
 
