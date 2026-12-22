@@ -117,6 +117,18 @@ function revoke_invite(array &$db, string $id): void
 }
 
 // ---------- users
+/** Admin adds a player by hand, bypassing the invite/ToS flow. Never overwrites an existing record. */
+function add_user(array &$db, string $uuid, string $name, string $email = ''): array
+{
+    if (isset($db['users'][$uuid])) {
+        $u = $db['users'][$uuid];
+        return ['ok' => false, 'error' => 'That UUID already belongs to ' . $u['name'] . (empty($u['revoked']) ? '.' : ', who is revoked. Use Restore instead.')];
+    }
+    $db['users'][$uuid] = ['uuid' => $uuid, 'name' => $name, 'acceptedAt' => now_ms(), 'tosVersion' => '', 'email' => $email,
+                           'inviteId' => null, 'invitedBy' => null, 'revoked' => false, 'manual' => true];
+    return ['ok' => true];
+}
+
 function set_user_revoked(array &$db, string $uuid, bool $revoked): void
 {
     if (!isset($db['users'][$uuid])) return;
