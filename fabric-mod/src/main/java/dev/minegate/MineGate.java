@@ -13,6 +13,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -40,7 +41,7 @@ public class MineGate implements DedicatedServerModInitializer {
 
 	private record Cached(Verdict verdict, long expiresAtMs) {}
 
-	/** An unvalidated player held in place (spectator, frozen, muted) until they /redeem or time out. */
+	/** An unvalidated player held in place (spectator, frozen, no chat) until they /redeem or time out. */
 	private static final class Held {
 		final double x, y, z;
 		final float yRot, xRot;
@@ -59,12 +60,14 @@ public class MineGate implements DedicatedServerModInitializer {
 
 	private final ConcurrentHashMap<UUID, Cached> cache = new ConcurrentHashMap<>();
 	private final ConcurrentHashMap<UUID, Held> held = new ConcurrentHashMap<>();
+	private static MineGate instance;
 	private GateConfig config;
 	private HttpClient http;
 
 	@Override
 	public void onInitializeServer() {
 		config = GateConfig.load();
+		instance = this;
 		http = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(config.timeoutMs)).build();
 		if ("change-me".equals(config.apiKey)) {
 			LOG.warn("MineGate apiKey is still the default; edit config/minegate.json");
@@ -74,7 +77,8 @@ public class MineGate implements DedicatedServerModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> release(handler.getPlayer()));
 		ServerTickEvents.END_SERVER_TICK.register(this::tickHeld);
 
-		// Held players can't talk to anyone, by chat or by /msg, /me etc. (unless allowChatWhileHeld).
+		// Held players can't talk by chat, /me etc. (unless allowChatWhileHeld). /msg and /teammsg don't fire
+		// these events; mixins cover them.
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((msg, sender, params) -> config.allowChatWhileHeld || !held.containsKey(sender.getUUID()));
 		ServerMessageEvents.ALLOW_COMMAND_MESSAGE.register((msg, source, params) -> {
 			ServerPlayer p = source.getPlayer();
@@ -84,12 +88,33 @@ public class MineGate implements DedicatedServerModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
 			{
 				dispatcher.register(Commands.literal("redeem")
+					.executes(ctx -> redeemUsage(ctx.getSource()))
 					.then(Commands.argument("code", StringArgument.word())
 						.executes(ctx -> redeem(ctx.getSource(), StringArgument.getString(ctx, "code")))));
 				dispatcher.register(Commands.literal("invite").executes(ctx -> invite(ctx.getSource())));
 			});
 
 		LOG.info("MineGate active, gateway = {}", config.gatewayUrl);
+	}
+
+	/** True if chat and system messages must not reach this player. Used by the mixins. */
+	public static boolean hidesChatFrom(UUID id) {
+		return instance != null && !instance.config.allowChatWhileHeld && instance.held.containsKey(id);
+	}
+
+	/** True while the player is held, whatever allowChatWhileHeld says. /msg is blocked on this. */
+	public static boolean isHeld(UUID id) {
+		return instance != null && instance.held.containsKey(id);
+	}
+
+	/** Tells a held player that the message they tried to send was dropped. */
+	public static void refuseMessage(ServerPlayer player) {
+		tell(player, "You can't send messages until you're validated.");
+	}
+
+	/** Sends MineGate's own messages, bypassing the filter that hides chat from held players. */
+	private static void tell(ServerPlayer player, String text) {
+		player.connection.send(new ClientboundSystemChatPacket(Component.literal(text), false));
 	}
 
 	// ---------------------------------------------------------------- join check
@@ -129,9 +154,8 @@ public class MineGate implements DedicatedServerModInitializer {
 					return;
 				}
 				LOG.info("Holding {} ({}): not validated", player.getGameProfile().name(), player.getUUID());
-				player.sendSystemMessage(Component.literal(
-					config.kickMessage + " If you have one, open your invite link, accept the terms, then type /redeem <code> here within "
-						+ config.quarantineSeconds + " seconds."));
+				tell(player, config.kickMessage + " If you have one, open your invite link, accept the terms, then type /redeem <code> here within "
+					+ config.quarantineSeconds + " seconds.");
 			}
 			case UNAVAILABLE -> {
 				if (config.failOpen) {
@@ -216,11 +240,17 @@ public class MineGate implements DedicatedServerModInitializer {
 				if (h.failures >= config.maxRedeemAttempts) {
 					player.connection.disconnect(Component.literal(config.kickMessage));
 				} else {
-					player.sendSystemMessage(Component.literal(r.error));
+					tell(player, r.error);
 				}
 			}
 		}));
 		return 1;
+	}
+
+	private int redeemUsage(CommandSourceStack source) {
+		ServerPlayer player = source.getPlayer();
+		if (player != null) tell(player, "Usage: /redeem <code>");
+		return 0;
 	}
 
 	private record RedeemResult(boolean ok, String error) {}
@@ -265,7 +295,7 @@ public class MineGate implements DedicatedServerModInitializer {
 			return 0;
 		}
 		if (held.containsKey(player.getUUID())) {
-			source.sendFailure(Component.literal("You need to be validated before you can invite others."));
+			tell(player, "You need to be validated before you can invite others.");
 			return 0;
 		}
 		UUID id = player.getUUID();
