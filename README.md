@@ -4,7 +4,7 @@ Invite-only gateway for a Minecraft: Java Edition server.
 
 1. An admin creates an invite and shares the link or QR code.
 2. The guest opens it and accepts the Terms of Service. The site gives them a one-time code.
-3. The guest joins the server. Because they aren't validated yet, the mod holds them in place (frozen, spectator, muted). They type `/redeem <code>` in chat.
+3. The guest joins the server. Because they aren't validated yet, the mod holds them in place (frozen, spectator, no chat). They type `/redeem <code>` in chat.
 4. The mod sends the code plus the player's UUID to the portal. The server's `online-mode` login has already proven that UUID, so no Microsoft/Mojang API approval is needed. The portal validates the player and the mod releases them.
 5. Anyone who isn't validated and doesn't redeem in time is kicked ("You need an invite to join this server.").
 6. Validated players can invite others by typing `/invite` in game (see [Member invites](#member-invites)).
@@ -108,14 +108,14 @@ Install on the server: put `minegate-1.0.0.jar` and [Fabric API](https://modrint
 | `alwaysAllow` | UUIDs that always get in (e.g. the owner) |
 | `quarantineSeconds` | How long an unvalidated player is held to run `/redeem` (default 300) |
 | `maxQuarantined` | Max players held at once; extras are kicked immediately (default 8) |
-| `allowChatWhileHeld` | `true` lets unvalidated players chat and use /msg, /me while held (default `false` = muted) |
+| `allowChatWhileHeld` | `true` lets unvalidated players send and see chat, /me and /teammsg while held (default `false`). /msg is always blocked |
 | `maxRedeemAttempts` | Wrong codes before a kick (default 5) |
 | `kickMessage`, `unavailableMessage` | Kick texts |
 
 Commands: `/redeem <code>` (unvalidated players) and `/invite` (validated players; held players are refused).
 
 Notes:
-- Unvalidated players are put in spectator mode, frozen in place and muted (chat, /msg, /me; unless `allowChatWhileHeld` is on) until they redeem or time out. Their previous game mode is restored on redeem or disconnect.
+- Unvalidated players are put in spectator mode, and frozen in place until they redeem or time out. They can't send or see chat, /me, /teammsg or system messages (joins, deaths, advancements etc.) unless `allowChatWhileHeld` is on. /msg (/tell, /w) is blocked in both directions regardless. Their previous game mode is restored on redeem or disconnect.
 - Other players still see the "joined the game" message and tab-list entry for held players.
 - Anyone who knows the address can occupy the `maxQuarantined` slots for up to `quarantineSeconds`, which can briefly block legitimate guests from redeeming.
 - Run the server with `online-mode=true`; otherwise UUIDs can be spoofed.
